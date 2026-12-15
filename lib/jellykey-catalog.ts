@@ -166,13 +166,32 @@ for (const v of legacyZenPond) {
 }
 
 export function findJellyKeyVariant(productId: string): JellyKeyVariant | null {
-  return variantById.get(productId) ?? null;
+  const [base, profile, ...extra] = productId.split('::');
+  const variant = variantById.get(base);
+  if (!variant || extra.length) return null;
+  if (profile === undefined) return variant;
+  const selected = jellyKeyFamilies[0].profiles.find((p) => p === profile);
+  if (!selected) return null;
+  return {
+    ...variant,
+    id: productId,
+    profile: selected,
+    product: {
+      ...variant.product,
+      id: productId,
+      name: variant.product.name.replace(
+        `(${variant.profile})`,
+        `(${selected})`,
+      ),
+      detail: variant.product.detail.replace(variant.profile, selected),
+    },
+  };
 }
 
 export function findJellyKeyProduct(
   productId: string,
 ): AccessoryProduct | null {
-  return variantById.get(productId)?.product ?? null;
+  return findJellyKeyVariant(productId)?.product ?? null;
 }
 
 export const jellyKeyCatalogStats = {
@@ -283,7 +302,9 @@ export function buildJellyBoardSelections(
     const exact = pools.get(key.width);
     if (!exact?.length) continue;
     const idx = cursors.get(key.width) ?? 0;
-    const pick = exact[idx % exact.length];
+    const family = preset.families[idx % preset.families.length];
+    const pool = exact.filter((v) => v.familyId === family);
+    const pick = pool[Math.floor(idx / preset.families.length) % pool.length];
     cursors.set(key.width, idx + 1);
     selections.push({
       id: `jk-board-${preset.id}-${key.code}`,

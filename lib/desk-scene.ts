@@ -783,9 +783,10 @@ export function createDeskScene(invalidate: () => void) {
     group,
     monitor,
     screen,
-    updateAmbient(time: number, camera: THREE.Camera) {
+    updateAmbient(time: number, camera: THREE.Camera, impulse = 0) {
       foliage.forEach((crown, i) => {
-        crown.rotation.z = Math.sin(time * 0.37 + i * 1.9) * 0.009;
+        crown.rotation.z =
+          Math.sin(time * 0.37 + i * 1.9) * 0.009 + impulse * 0.006;
         crown.rotation.x = Math.sin(time * 0.29 + i) * 0.006;
       });
       flutter.forEach(({ mesh, poses }, plantIndex) => {
@@ -802,7 +803,7 @@ export function createDeskScene(invalidate: () => void) {
         });
         mesh.instanceMatrix.needsUpdate = true;
       });
-      steamMaterial.uniforms.time.value = time;
+      steamMaterial.uniforms.time.value = time + impulse * 0.04;
       const local = camera.position.clone();
       mug.worldToLocal(local);
       steam.rotation.y = Math.atan2(local.x, local.z);

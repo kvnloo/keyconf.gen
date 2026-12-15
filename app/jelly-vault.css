@@ -1,0 +1,185 @@
+dialog.jv {
+  margin: auto;
+  width: min(1240px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: clamp(14px, 2.4vw, 34px);
+  color: #edeee0;
+  background: #0c2326;
+  border: 1px solid #537476;
+  border-radius: 24px;
+  overflow: auto;
+  font-size: 14px;
+  color-scheme: dark;
+}
+dialog.jv::backdrop {
+  background: #021014bd;
+}
+.jv .jv-title,
+.jv-tools,
+.jv-line,
+.jv-presets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jv h2,
+.jv h3 {
+  font:
+    normal clamp(24px, 3vw, 42px)/1.05 Georgia,
+    serif;
+  margin: 0 auto 0 0;
+  color: #f6ebd3;
+  letter-spacing: -0.035em;
+}
+.jv h3 {
+  font-size: 24px;
+  margin: 12px 0 4px;
+}
+.jv button,
+.jv select,
+.jv input,
+.vault-open {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  padding: 9px 13px;
+  background: #173638;
+  border: 1px solid #385759;
+  border-radius: 10px;
+  cursor: pointer;
+  min-height: 39px;
+}
+.jv button:hover,
+.jv button[aria-pressed='true'] {
+  background: #2b5152;
+}
+.jv .jv-equip,
+.vault-open {
+  background: #bce6cc;
+  color: #0a3632;
+  font-weight: 600;
+}
+.jv .jv-equip:hover {
+  background: #e0f6c7;
+}
+.jv-tools {
+  margin: 22px 0 10px;
+}
+.jv-tools > * {
+  flex: 1;
+}
+.jv-tools input {
+  flex: 2;
+}
+.jv-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 26px;
+}
+.jv-body > * {
+  min-width: 0;
+}
+.jv-line {
+  justify-content: space-between;
+  margin: 9px 0;
+  color: #c7dcd7;
+}
+.jv canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.jv section > canvas {
+  height: clamp(240px, 42vh, 478px);
+  cursor: crosshair;
+  background: #07191c;
+  border-radius: 12px;
+}
+.jv section > select {
+  width: 100%;
+  margin: 10px 0;
+}
+.jv-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  height: clamp(180px, 30vh, 350px);
+  background: #123438;
+  touch-action: none;
+}
+.jv-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.jv a,
+.jv small {
+  color: #a5c8bf;
+}
+.jv small {
+  display: block;
+  margin-top: 14px;
+}
+.jv-presets {
+  flex-wrap: wrap;
+  border-top: 1px solid #325052;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.jv-presets button {
+  font-size: 13px;
+}
+.vault-open {
+  margin: 6px 0;
+}
+.jv button:disabled {
+  opacity: 0.65;
+}
+@media (max-width: 760px) {
+  .jv-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .jv .jv-title,
+  .jv-line,
+  .jv-presets {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .jv button,
+  .jv select {
+    padding: 7px;
+  }
+  .jv-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 12px 0 0;
+  }
+  .jv section > canvas {
+    height: 155px;
+  }
+  .jv-stage {
+    height: 173px;
+  }
+  .jv h2 {
+    font-size: 23px;
+  }
+  .jv .jv-title button {
+    flex-shrink: 0;
+  }
+  .jv h3 {
+    font-size: 21px;
+  }
+  .jv section > select {
+    margin-bottom: 0;
+  }
+  .jv-presets strong {
+    width: 100%;
+  }
+}

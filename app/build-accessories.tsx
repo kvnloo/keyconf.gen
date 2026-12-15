@@ -15,8 +15,10 @@ import StudioSelect from './studio-select';
 import layouts from '../public/models/layouts.json';
 import type { Build } from '../lib/build';
 import './build-accessories.css';
+import { findJellyKeyProduct } from '../lib/jellykey-catalog';
 
 export default function BuildAccessories({
+  openVault,
   selections,
   customAccessories,
   layout,
@@ -24,6 +26,7 @@ export default function BuildAccessories({
   onChange,
 }: {
   selections: AccessorySelection[];
+  openVault?: () => void;
   customAccessories?: Build['customAccessories'];
   layout: Build['layout'];
   selection: Build['selection'];
@@ -42,6 +45,11 @@ export default function BuildAccessories({
       <summary>
         Accessories & artisan caps <span>{selections.length || 'Explore'}</span>
       </summary>
+      {openVault && (
+        <button type="button" className="vault-open" onClick={openVault}>
+          Living Key Vault
+        </button>
+      )}
       <p>
         Assign artisan caps to keys or place a macropad beside your keyboard.
         Previews use original illustrative geometry, not the maker&apos;s sculpt
@@ -56,7 +64,9 @@ export default function BuildAccessories({
       </p>
       <div className="accessory-selections">
         {selections.map((item) => {
-          const product = products.find((part) => part.id === item.productId);
+          const product =
+            products.find((part) => part.id === item.productId) ??
+            findJellyKeyProduct(item.productId);
           if (!product) return null;
           const fit = assessments[item.id];
           const location = item.location;
