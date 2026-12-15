@@ -1,5 +1,6 @@
 import type { Build } from './build.ts';
 import { resolveAccessoryProducts } from './imported-accessories.ts';
+import { findJellyKeyProduct } from './jellykey-catalog.ts';
 import { documentedKeys } from './accessory-hosts.ts';
 import layouts from '../public/models/layouts.json' with { type: 'json' };
 
@@ -11,9 +12,10 @@ export function artisanPreviewNote(
   id: string,
 ): string | null {
   const item = build.accessories.find((entry) => entry.id === id);
-  const product = resolveAccessoryProducts(build.customAccessories).find(
-    (entry) => entry.id === item?.productId,
-  );
+  const product =
+    resolveAccessoryProducts(build.customAccessories).find(
+      (entry) => entry.id === item?.productId,
+    ) ?? (item ? findJellyKeyProduct(item.productId) : null);
   if (!item || item.location.kind !== 'key' || product?.kind !== 'artisan')
     return null;
   if (product.sizeU === null)

@@ -14,6 +14,7 @@ import { createSwitchAssembly, switchColors } from './switch-model';
 import { monitorTransform, type ScreenPoint } from './monitor-projection';
 import { createAccessoryPreview } from './accessory-model';
 import type { AccessorySelection } from './build-accessories';
+import type { TypingRipple } from './jellykey-living';
 
 // Steam contributes to the color pass, but must not cast rectangular occlusion.
 class RoomOcclusion extends GTAOPass {
@@ -99,6 +100,18 @@ export function createKeyboardScene(
   const layers = new Map<THREE.Object3D, number>();
   const materials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
   const down = new Set<string>();
+  const ripples: TypingRipple[] = [];
+  function emitRipple(code: string) {
+    const key = keys.get(code);
+    if (!key) return;
+    ripples.push({
+      x: key.position.x,
+      z: key.position.z,
+      time: ambientTime,
+      strength: 1.0,
+    });
+    if (ripples.length > 16) ripples.shift();
+  }
   let clicked = '';
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = preference.matches;
@@ -594,13 +607,15 @@ export function createKeyboardScene(
     controls.target.y = approach(controls.target.y, focusHeight, 10);
     controls.target.z = approach(controls.target.z, focusDepth, 10);
     const orbiting = controls.update(delta);
+    const hasLiving = !!accessories?.hasLivingMotion;
     const ambient =
-      desk.group.visible &&
+      (desk.group.visible || hasLiving) &&
       options.roomMotion !== false &&
       !reduced &&
       !(software && options.environment === 'typing');
     if (ambient) ambientTime += delta;
     if (desk.group.visible) desk.updateAmbient(ambientTime, camera);
+    if (hasLiving) accessories?.update(ambientTime, delta, ripples);
     if (deskCache && options.environment === 'typing') {
       if (deskCacheDirty) {
         if (model) model.visible = false;
@@ -698,6 +713,7 @@ export function createKeyboardScene(
     if (!event.repeat && keys.has(event.code)) {
       event.preventDefault();
       down.add(event.code);
+      emitRipple(event.code);
       callbacks.press(event.code);
       wake();
     }
@@ -735,6 +751,7 @@ export function createKeyboardScene(
     if (hit) {
       clicked = hit.name.slice(4);
       down.add(clicked);
+      emitRipple(clicked);
       callbacks.press(clicked);
       wake();
     }

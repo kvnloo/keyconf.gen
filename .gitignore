@@ -35,6 +35,7 @@ next-env.d.ts
 /dist/
 /.wrangler/
 /outputs/
+/.dream-loop/
 /work/
 
 /pages-dist/

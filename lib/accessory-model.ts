@@ -9,6 +9,16 @@ import {
   resolveAccessoryProducts,
   type ImportedAccessory,
 } from './imported-accessories.ts';
+import {
+  findJellyKeyProduct,
+  findJellyKeyVariant,
+} from './jellykey-catalog.ts';
+import {
+  createLivingJellyKeycap,
+  evaluateTypingWave,
+  type LivingJellyInstance,
+  type TypingRipple,
+} from './jellykey-living.ts';
 
 const MAX_DESK_PREVIEWS = 6;
 
@@ -34,6 +44,7 @@ export function createAccessoryPreview({
     group: THREE.Group;
     originals: { object: THREE.Object3D; visible: boolean }[];
   }[] = [];
+  const livingKeys: LivingJellyInstance[] = [];
   const counts = { artisan: 0, external: 0, planned: 0, omitted: 0 };
   let disposed = false;
   function material(color: string, roughness = 0.4, metalness = 0) {
@@ -252,7 +263,9 @@ export function createAccessoryPreview({
     }
   }
   for (const selection of selections) {
-    const product = products.find((item) => item.id === selection.productId);
+    const product =
+      products.find((item) => item.id === selection.productId) ??
+      findJellyKeyProduct(selection.productId);
     const location = selection.location;
     if (product?.kind === 'artisan' && location.kind === 'key') {
       const key = keys.get(location.keyId);
@@ -283,9 +296,27 @@ export function createAccessoryPreview({
       originals.forEach(({ object }) => {
         object.visible = false;
       });
-      const cap = product.id.startsWith('import-accessory:')
-        ? referenceObject(product.sizeU - 0.08, 0.92)
-        : artisan(product.sizeU);
+      let cap: THREE.Group;
+      if (product.id.startsWith('import-accessory:')) {
+        cap = referenceObject(product.sizeU - 0.08, 0.92);
+      } else {
+        const variant =
+          findJellyKeyVariant(product.id) ??
+          findJellyKeyVariant('jelly-key-zen-pond-v-1u');
+        if (variant) {
+          const living = createLivingJellyKeycap({
+            variant,
+            widthU: product.sizeU,
+            geometries,
+            materials,
+          });
+          living.worldPos.copy(key.position);
+          livingKeys.push(living);
+          cap = living.group;
+        } else {
+          cap = artisan(product.sizeU);
+        }
+      }
       cap.userData.selectionId = selection.id;
       key.add(cap);
       replacements.push({ group: cap, originals });
@@ -355,6 +386,19 @@ export function createAccessoryPreview({
   return {
     group,
     counts,
+    hasLivingMotion: livingKeys.length > 0,
+    update(time: number, dt: number, ripples: readonly TypingRipple[]) {
+      if (disposed || !livingKeys.length) return;
+      for (const item of livingKeys) {
+        const wave = evaluateTypingWave(
+          item.worldPos.x,
+          item.worldPos.z,
+          time,
+          ripples,
+        );
+        item.update(time, dt, wave);
+      }
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
