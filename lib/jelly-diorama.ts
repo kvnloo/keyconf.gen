@@ -102,14 +102,14 @@ export function paint(seed: number, accent: string, family: number) {
  display=0.;
  float id=dot(pivot,vec3(17.,29.,43.));
  if(a==1.){
-   if(family==1.){t=time*1.466+.17*sin(phase)*sin(time);p.xy=vec2(.04,.42)+(p.xy-vec2(.04,.42))*vec2(.94,.91);}
+   if(family==1.){t=time*1.466+.17*sin(phase)*sin(time);p.xy=vec2(.04,.42)+(p.xy-vec2(.04,.42))*vec2(.94,.87);}
    p.x+=(.043+.025*wave)*sin(t);
    p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);
    if(family==0.) p.y+=.012*cos(t+6.*p.z);
    else p.y+=.014*sin(3.*t-18.*p.x)*smoothstep(.0,.28,abs(p.x));
  }
  if(a==2.){
-   if(family==1.) p=pivot+(p-pivot)*1.34;
+   if(family==1.) p=pivot+(p-pivot)*.91;
    float age=fract(id+time*(family==2.?.52:family==10.?.16:.23));
    float fade=smoothstep(0.,.12,min(age,1.-age));
    if(family==8.){p.xz+=.035*vec2(sin(t+id),cos(.78*t+id));p.y+=.03*sin(id+t*.7);}
@@ -168,12 +168,13 @@ export function paint(seed: number, accent: string, family: number) {
    // caustic layer and preserve saturated pigment under the broad strip.
    if(p.y<.151) col=c*(.08+.48*l*l)+vec3(.003,.02,.047)*(.75+.25*caust);
    else {
-     vec3 pigmentLight=c*(.11+.62*l);
+     vec3 pigmentLight=c*(.09+.60*l);
+     if(c.g>c.r && c.b<.55) pigmentLight*=vec3(.24,.83,.68);
      float rim=pow(1.-abs(N.z),3.);
-     col=pigmentLight+.06*texture2D(transport,atlas).rgb+
-        .64*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),185.)+
-        .26*pow(max(0.,dot(N,normalize(vec3(-.51,.58,.76)))),140.)+rim*.07;
-     if(c.b>.55) col+=vec3(.48,.48,.53)*(.55+.45*l);
+     col=pigmentLight+.025*texture2D(transport,atlas).rgb+
+        .58*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),320.)+
+        .21*pow(max(0.,dot(N,normalize(vec3(-.51,.58,.76)))),240.)+rim*.025;
+     if(c.b>.55) col+=vec3(.19,.28,.41)*(.55+.45*l);
    }
  }
  if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}

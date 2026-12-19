@@ -117,7 +117,16 @@ def flare(m, x, y, z, a, b, h, name="Cornice", n=24):
 
 
 if k == 1:
-    r.add_sculpted_koi("Betta", root, V((0.001, 0, 0.008)), 0, 0.009, 0.001, blue, pink)
+    fish = r.add_sculpted_koi("Betta", root, V((0.001, 0, 0.008)), 0, 0.009, 0.001, blue, pink)
+    # Round the planar fin tips and tuck the pectorals into the flank.
+    fins = fish.children[0]
+    for vertex in fins.data.vertices:
+        if vertex.co.x > -0.002:
+            vertex.co.y *= 0.72
+            vertex.co.z += 0.00021
+    for part in (fish, fins):
+        sub = part.modifiers.new('Wet silhouette', 'SUBSURF')
+        sub.levels = sub.render_levels = 2
     for i in range(-7, 8):
         loft(
             "Veil",
