@@ -125,6 +125,9 @@ export function createLivingJellyKeycap({
         float f=fract(frameIndex);
         vec3 glass=mix(probe(vWorldPosition,floor(frameIndex),-f*stepAngle),
                        probe(vWorldPosition,floor(frameIndex)+1.,(1.-f)*stepAngle),f);
+        // An opaque actor intercepts the back-wall path, not the front glint.
+        float cover=smoothstep(.045,.16,max(through.g,max(through.r,through.b)));
+        glass*=1.-cover*.94*smoothstep(.24,.58,abs(dot(dir,normal)));
         gl_FragColor.rgb=glass+gl_FragColor.rgb*(1.-glass);
         #include <colorspace_fragment>`,
         );
@@ -134,7 +137,7 @@ export function createLivingJellyKeycap({
         vec3 dir=normalize(vViewPosition);
         vec3 ray=refract(-dir,normal,1./1.54);
         vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-        vec3 hit=-vViewPosition+ray*mix(.51,.31,smoothstep(.4,.8,worldN.y));
+        vec3 hit=-vViewPosition+ray*mix(.56,.46,smoothstep(.4,.8,worldN.y));
         vec2 uvHit=.5+hit.xy/(-hit.z)*85./27.*vec2(transmissionSamplerSize.y/transmissionSamplerSize.x,1.);
         vec3 through=textureLod(transmissionSamplerMap,clamp(uvHit,.001,.999),0.).rgb;
         float fresnel=pow(1.-abs(dot(normal,dir)),5.);

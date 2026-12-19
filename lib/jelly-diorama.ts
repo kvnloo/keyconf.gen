@@ -80,6 +80,7 @@ export function paint(seed: number, accent: string, family: number) {
  display=0.;
  float id=dot(pivot,vec3(17.,29.,43.));
  if(a==1.){
+   if(family==1.) t=time*1.466+.17*sin(phase)*sin(time);
    p.x+=(.043+.025*wave)*sin(t);
    p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);
    if(family==0.) p.y+=.012*cos(t+6.*p.z);
@@ -124,7 +125,7 @@ export function paint(seed: number, accent: string, family: number) {
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `
  varying vec2 atlas;uniform sampler2D transport,surface;uniform bool baked;
- uniform vec3 tint;uniform float time,phase,wave;varying vec3 n,c,p;varying float display;
+ uniform vec3 tint;uniform float time,phase,wave,family;varying vec3 n,c,p;varying float display;
  void main(){vec3 N=normalize(n); float l=max(0.,dot(N,normalize(vec3(-.4,.8,.6))));
  float u=time*2.+phase;float caust=pow(.5+.5*sin(p.x*23.+sin(u+p.z*21.)*2.+u),7.);
  vec3 col=c*(.37+l*1.19)+pow(max(0.,dot(N,normalize(vec3(-.45,.55,1.)))),26.)*.37;
@@ -137,6 +138,13 @@ export function paint(seed: number, accent: string, family: number) {
  }
  col+=tint*(.008+.028*caust+wave*.54)*(.22+1.-smoothstep(.15,.31,p.y))*smoothstep(.13,.15,p.y);
  col*=.38+.62*smoothstep(.10,.155,p.y);
+ if(baked && family==1.){
+   // The optical field already contains the polished plinth. Avoid a second
+   // caustic layer and preserve saturated pigment under the broad strip.
+   if(p.y<.151) col=c*(.08+.48*l*l);
+   else col=c*(.22+.66*l)+.19*texture2D(transport,atlas).rgb+
+      .28*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),95.);
+ }
  if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
