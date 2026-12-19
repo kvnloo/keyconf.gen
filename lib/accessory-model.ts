@@ -9,6 +9,16 @@ import {
   resolveAccessoryProducts,
   type ImportedAccessory,
 } from './imported-accessories.ts';
+import {
+  findJellyKeyProduct,
+  findJellyKeyVariant,
+} from './jellykey-catalog.ts';
+import {
+  createLivingJellyKeycap,
+  evaluateTypingWave,
+  type LivingJellyInstance,
+  type TypingRipple,
+} from './jellykey-living.ts';
 
 const MAX_DESK_PREVIEWS = 6;
 
@@ -34,6 +44,7 @@ export function createAccessoryPreview({
     group: THREE.Group;
     originals: { object: THREE.Object3D; visible: boolean }[];
   }[] = [];
+  const livingKeys: LivingJellyInstance[] = [];
   const counts = { artisan: 0, external: 0, planned: 0, omitted: 0 };
   let disposed = false;
   function material(color: string, roughness = 0.4, metalness = 0) {
@@ -63,42 +74,7 @@ export function createAccessoryPreview({
   function box(width: number, height: number, depth: number, radius = 0.06) {
     return new RoundedBoxGeometry(width, height, depth, 2, radius);
   }
-  function artisan(width: number) {
-    const cap = new THREE.Group();
-    cap.name = 'illustrative-artisan';
-    const base = material('#155963', 0.3);
-    mesh(cap, box(width - 0.08, 0.12, 0.92), base, 0, 0.06);
-    const resin = new THREE.MeshPhysicalMaterial({
-      color: '#82d9cf',
-      roughness: 0.13,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      clearcoat: 1,
-      clearcoatRoughness: 0.12,
-    });
-    materials.add(resin);
-    const shell = mesh(cap, box(width - 0.12, 0.44, 0.84, 0.1), resin, 0, 0.32);
-    shell.name = 'translucent-resin-shell';
-    shell.castShadow = false;
-    const stone = material('#efd7a8', 0.65);
-    const copper = material('#e4894e', 0.34, 0.12);
-    const moss = material('#417d65', 0.6);
-    const pebble = new THREE.SphereGeometry(1, 10, 6);
-    const repeats = Math.max(1, Math.floor(width));
-    for (let i = 0; i < repeats; i++) {
-      const center = ((i + 0.5) / repeats - 0.5) * (width - 0.3);
-      const rock = mesh(cap, pebble, stone, center - 0.13, 0.2, 0.1);
-      rock.scale.set(0.15, 0.1, 0.11);
-      const leaf = mesh(cap, pebble, moss, center + 0.14, 0.2, -0.13);
-      leaf.scale.set(0.11, 0.06, 0.14);
-      const petal = mesh(cap, pebble, copper, center + 0.04, 0.32, 0.05);
-      petal.scale.set(0.13, 0.045, 0.07);
-      petal.rotation.y = -0.6;
-    }
-    return cap;
-  }
+
   function macropad() {
     const pad = new THREE.Group();
     pad.name = 'illustrative-macropad';
@@ -252,7 +228,9 @@ export function createAccessoryPreview({
     }
   }
   for (const selection of selections) {
-    const product = products.find((item) => item.id === selection.productId);
+    const product =
+      products.find((item) => item.id === selection.productId) ??
+      findJellyKeyProduct(selection.productId);
     const location = selection.location;
     if (product?.kind === 'artisan' && location.kind === 'key') {
       const key = keys.get(location.keyId);
@@ -283,9 +261,48 @@ export function createAccessoryPreview({
       originals.forEach(({ object }) => {
         object.visible = false;
       });
-      const cap = product.id.startsWith('import-accessory:')
-        ? referenceObject(product.sizeU - 0.08, 0.92)
-        : artisan(product.sizeU);
+      let cap: THREE.Group;
+      if (product.id.startsWith('import-accessory:')) {
+        cap = referenceObject(product.sizeU - 0.08, 0.92);
+      } else {
+        const variant =
+          findJellyKeyVariant(product.id) ??
+          findJellyKeyVariant('jelly-key-zen-pond-v-1u');
+        if (variant) {
+          const living = createLivingJellyKeycap({
+            variant,
+            widthU: product.sizeU,
+            geometries,
+            materials,
+          });
+          living.worldPos.copy(key.position);
+          // Preserve the original key until the Draco kit has actually decoded.
+          if (typeof document !== 'undefined') {
+            originals.forEach(({ object, visible }) => {
+              object.visible = visible;
+            });
+            void living.ready.then((loaded) => {
+              if (disposed || !living.group.parent) return;
+              if (loaded)
+                originals.forEach(({ object }) => {
+                  object.visible = false;
+                });
+              else {
+                counts.artisan--;
+                counts.omitted++;
+              }
+            });
+          }
+          livingKeys.push(living);
+          cap = living.group;
+        } else {
+          originals.forEach(({ object, visible }) => {
+            object.visible = visible;
+          });
+          counts.omitted++;
+          continue;
+        }
+      }
       cap.userData.selectionId = selection.id;
       key.add(cap);
       replacements.push({ group: cap, originals });
@@ -355,6 +372,20 @@ export function createAccessoryPreview({
   return {
     group,
     counts,
+    ready: Promise.all(livingKeys.map((item) => item.ready)),
+    hasLivingMotion: livingKeys.length > 0,
+    update(time: number, dt: number, ripples: readonly TypingRipple[]) {
+      if (disposed || !livingKeys.length) return;
+      for (const item of livingKeys) {
+        const wave = evaluateTypingWave(
+          item.worldPos.x,
+          item.worldPos.z,
+          time,
+          ripples,
+        );
+        item.update(time, dt, wave);
+      }
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

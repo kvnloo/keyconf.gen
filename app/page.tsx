@@ -64,6 +64,7 @@ import ComponentsPanel from './components-panel';
 import SwitchDetail from './switch-detail';
 import LayerInspector from './layer-inspector';
 import BuildAccessories from './build-accessories';
+import JellyVault from './jelly-vault';
 import { newAccessorySelection } from '../lib/build-accessories';
 import {
   resolveAccessoryProducts,
@@ -441,6 +442,7 @@ function KeyboardStudio({
   const [lastKey] = useState(createLastKey);
   const [demo, setDemo] = useState(false);
   const [roomMotion, setRoomMotion] = useState(true);
+  const [vault, setVault] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const audio = useRef<KeyboardAudio | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -481,7 +483,7 @@ function KeyboardStudio({
         exploded,
         view,
         environment: 'desk',
-        roomMotion,
+        roomMotion: roomMotion && !vault,
       };
     }
     return {
@@ -501,9 +503,18 @@ function KeyboardStudio({
       profile: visibleBuild.profile,
       environment:
         experience === 'typing' ? 'typing' : landing ? 'desk' : 'studio',
-      roomMotion,
+      roomMotion: roomMotion && !vault,
     };
-  }, [visibleBuild, landing, featured, exploded, view, experience, roomMotion]);
+  }, [
+    visibleBuild,
+    landing,
+    featured,
+    exploded,
+    view,
+    experience,
+    roomMotion,
+    vault,
+  ]);
   function customizePreview() {
     if (featured.kind === 'control-deck') {
       window.location.hash = 'deck=' + encodeDeck(featured.build);
@@ -1062,6 +1073,9 @@ function KeyboardStudio({
                   <button className="button" onClick={customizePreview}>
                     Customize {featured.name} <ArrowRight size={18} />
                   </button>
+                  <button className="vault-open" onClick={() => setVault(true)}>
+                    Jelly Vault
+                  </button>
                   <a href="#studio">
                     Resume {build.name} <ArrowUpRight size={13} />
                   </a>
@@ -1560,6 +1574,7 @@ function KeyboardStudio({
                     onResearch={() => setModal('research')}
                   />
                   <BuildAccessories
+                    openVault={() => setVault(true)}
                     customAccessories={build.customAccessories}
                     layout={build.layout}
                     selection={build.selection}
@@ -1932,6 +1947,23 @@ function KeyboardStudio({
           <ResearchLibrary onReviewSwitch={reviewSwitch} />
         )}
       </dialog>
+      {vault && (
+        <JellyVault
+          build={build}
+          live={roomMotion}
+          setLive={setRoomMotion}
+          close={() => setVault(false)}
+          apply={(accessories) => {
+            edit({ accessories });
+            setVault(false);
+            setActiveTab('parts');
+            setExploded(false);
+            setView('perspective');
+            window.location.assign('#studio');
+            setNotice('Jelly Keys applied. Undo restores your previous build.');
+          }}
+        />
+      )}
     </main>
   );
 }

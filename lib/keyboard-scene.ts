@@ -14,6 +14,7 @@ import { createSwitchAssembly, switchColors } from './switch-model';
 import { monitorTransform, type ScreenPoint } from './monitor-projection';
 import { createAccessoryPreview } from './accessory-model';
 import type { AccessorySelection } from './build-accessories';
+import type { TypingRipple } from './jellykey-living';
 
 // Steam contributes to the color pass, but must not cast rectangular occlusion.
 class RoomOcclusion extends GTAOPass {
@@ -99,6 +100,21 @@ export function createKeyboardScene(
   const layers = new Map<THREE.Object3D, number>();
   const materials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
   const down = new Set<string>();
+  const ripples: TypingRipple[] = [];
+  const pulses = new Map<string, number>();
+  let hovered = '';
+  function emitRipple(code: string) {
+    const key = keys.get(code);
+    if (!key || reduced || options.roomMotion === false) return;
+    pulses.set(code, ambientTime);
+    ripples.push({
+      x: key.position.x,
+      z: key.position.z,
+      time: ambientTime,
+      strength: 1.0,
+    });
+    if (ripples.length > 16) ripples.shift();
+  }
   let clicked = '';
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = preference.matches;
@@ -399,6 +415,19 @@ export function createKeyboardScene(
         bounds: new THREE.Box3().setFromObject(model),
       });
       scene.add(accessories.group);
+      const mounted = accessories;
+      void mounted.ready.then((results) => {
+        if (mounted === accessories) {
+          element.dataset.jellyLoaded = String(results.filter(Boolean).length);
+          element.dataset.accessoryArtisanCount = String(
+            mounted.counts.artisan,
+          );
+          element.dataset.accessoryOmittedCount = String(
+            mounted.counts.omitted,
+          );
+          wake();
+        }
+      });
     }
     element.dataset.accessoryArtisanCount = String(
       accessories?.counts.artisan ?? 0,
@@ -539,6 +568,14 @@ export function createKeyboardScene(
       return THREE.MathUtils.damp(current, target, speed, delta);
     };
     for (const [code, key] of keys) {
+      const age = ambientTime - (pulses.get(code) ?? -1);
+      const spring =
+        accessories?.hasLivingMotion &&
+        !reduced &&
+        options.roomMotion !== false &&
+        age < 0.6
+          ? Math.exp(-9 * age) * Math.sin(29 * age)
+          : 0;
       key.position.y = approach(
         key.position.y,
         (restingHeight.get(key) ?? key.position.y) +
@@ -547,7 +584,8 @@ export function createKeyboardScene(
               ? 4.8
               : 2.6
             : 0) -
-          (down.has(code) ? 0.14 : 0),
+          (down.has(code) ? 0.14 : 0) +
+          spring * 0.076,
         19,
       );
       key.scale.y = approach(
@@ -594,13 +632,22 @@ export function createKeyboardScene(
     controls.target.y = approach(controls.target.y, focusHeight, 10);
     controls.target.z = approach(controls.target.z, focusDepth, 10);
     const orbiting = controls.update(delta);
+    const hasLiving = !!accessories?.hasLivingMotion;
     const ambient =
-      desk.group.visible &&
+      (desk.group.visible || hasLiving) &&
       options.roomMotion !== false &&
       !reduced &&
       !(software && options.environment === 'typing');
     if (ambient) ambientTime += delta;
-    if (desk.group.visible) desk.updateAmbient(ambientTime, camera);
+    if (!ambient) {
+      ripples.length = 0;
+      pulses.clear();
+    }
+    const impulse = ripples.length
+      ? Math.exp(-5 * (ambientTime - ripples[ripples.length - 1].time))
+      : 0;
+    if (desk.group.visible) desk.updateAmbient(ambientTime, camera, impulse);
+    if (hasLiving) accessories?.update(ambientTime, delta, ripples);
     if (deskCache && options.environment === 'typing') {
       if (deskCacheDirty) {
         if (model) model.visible = false;
@@ -622,7 +669,7 @@ export function createKeyboardScene(
     } else if (desk.group.visible && effects) effects.composer.render(delta);
     else renderer.render(scene, camera);
     projectMonitor();
-    if (moving || orbiting) wake();
+    if (moving || orbiting || (ambient && hasLiving && !software)) wake();
     else if (ambient)
       ambientTimer = window.setTimeout(wake, 1000 / (software ? 12 : 30));
     element.dataset.renderFrames = String(renderer.info.render.frame);
@@ -698,6 +745,7 @@ export function createKeyboardScene(
     if (!event.repeat && keys.has(event.code)) {
       event.preventDefault();
       down.add(event.code);
+      emitRipple(event.code);
       callbacks.press(event.code);
       wake();
     }
@@ -719,6 +767,30 @@ export function createKeyboardScene(
   }
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  function hover(event: PointerEvent) {
+    if (
+      !accessories?.hasLivingMotion ||
+      event.buttons ||
+      reduced ||
+      options.roomMotion === false
+    )
+      return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    );
+    ray.setFromCamera(pointer, camera);
+    const caps = Array.from(keys.values()).flatMap((key) =>
+      key.children.filter((child) => child.name.startsWith('cap')),
+    );
+    const code =
+      ray.intersectObjects(caps, false)[0]?.object.parent?.name.slice(4) ?? '';
+    if (code !== hovered) {
+      hovered = code;
+      if (code) emitRipple(code);
+    }
+  }
   function pointerdown(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return;
     renderer.domElement.focus({ preventScroll: true });
@@ -735,6 +807,7 @@ export function createKeyboardScene(
     if (hit) {
       clicked = hit.name.slice(4);
       down.add(clicked);
+      emitRipple(clicked);
       callbacks.press(clicked);
       wake();
     }
@@ -916,6 +989,7 @@ export function createKeyboardScene(
   document.addEventListener('visibilitychange', visibility);
   preference.addEventListener('change', motion);
   renderer.domElement.addEventListener('pointerdown', pointerdown);
+  renderer.domElement.addEventListener('pointermove', hover);
   renderer.domElement.addEventListener('webglcontextlost', contextLost);
   resize();
   setView();
@@ -970,6 +1044,7 @@ export function createKeyboardScene(
       document.removeEventListener('visibilitychange', visibility);
       preference.removeEventListener('change', motion);
       renderer.domElement.removeEventListener('pointerdown', pointerdown);
+      renderer.domElement.removeEventListener('pointermove', hover);
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       accessories?.dispose();
       loaded.forEach(disposeModel);

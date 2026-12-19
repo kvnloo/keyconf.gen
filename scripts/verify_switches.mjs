@@ -108,12 +108,28 @@ try {
     'keyboard orbit, zoom, Tab and housing toggle work with reduced motion',
   );
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const separated = await canvas.screenshot();
+  // The focused toggle's outline overlaps the canvas. Hover lifts it 1px,
+  // so park the pointer off the controls for every full-canvas comparison.
+  const endpoint = async () => {
+    await page.mouse.move(0, 0);
+    // Wait for a rendered frame past the switch scene's 650ms animation.
+    await page.evaluate(() => {
+      const deadline = performance.now() + 650;
+      return new Promise((resolve) => {
+        function check(now) {
+          if (now >= deadline) resolve();
+          else requestAnimationFrame(check);
+        }
+        requestAnimationFrame(check);
+      });
+    });
+    return canvas.screenshot();
+  };
+  const separated = await endpoint();
   await page
     .getByRole('button', { name: 'Assemble switch', exact: true })
     .click();
-  await page.waitForTimeout(800);
-  const assembled = await canvas.screenshot();
+  const assembled = await endpoint();
   assert.equal(
     assembled.equals(separated),
     false,
@@ -126,8 +142,7 @@ try {
   await page
     .getByRole('button', { name: 'Assemble switch', exact: true })
     .click();
-  await page.waitForTimeout(800);
-  const reversed = await canvas.screenshot();
+  const reversed = await endpoint();
   assert.equal(
     reversed.equals(assembled),
     true,
@@ -136,9 +151,8 @@ try {
   await page
     .getByRole('button', { name: 'Separate housing', exact: true })
     .click();
-  await page.waitForTimeout(800);
   assert.equal(
-    (await canvas.screenshot()).equals(separated),
+    (await endpoint()).equals(separated),
     true,
     'separation must preserve the inspected camera',
   );

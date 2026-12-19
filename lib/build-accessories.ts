@@ -1,3 +1,5 @@
+import { findJellyKeyProduct } from './jellykey-catalog.ts';
+
 export type AccessoryKind =
   | 'knob'
   | 'encoder'
@@ -150,11 +152,22 @@ function parseLocation(value: unknown): AccessoryLocation {
   throw new Error('Choose a valid accessory slot, key or desk position.');
 }
 
+function resolveProduct(
+  productId: string,
+  products: readonly AccessoryProduct[],
+): AccessoryProduct | undefined {
+  return (
+    products.find((item) => item.id === productId) ??
+    findJellyKeyProduct(productId) ??
+    undefined
+  );
+}
+
 export function newAccessorySelection(
   productId: string,
   products: readonly AccessoryProduct[] = accessoryCatalog,
 ): AccessorySelection {
-  const product = products.find((item) => item.id === productId);
+  const product = resolveProduct(productId, products);
   if (!product)
     throw new Error('This accessory is not in the product library.');
   const location: AccessoryLocation =
@@ -205,7 +218,7 @@ export function parseAccessories(
 ): AccessorySelection[] {
   const selections = parseAccessorySnapshot(value);
   for (const selection of selections) {
-    const product = products.find((item) => item.id === selection.productId);
+    const product = resolveProduct(selection.productId, products);
     if (!product)
       throw new Error('This accessory is not in the product library.');
     if (selection.location.kind !== product.placement)
@@ -284,7 +297,7 @@ export function assessAccessoryCompatibility(
   host?: AccessoryHost,
   products: readonly AccessoryProduct[] = accessoryCatalog,
 ): AccessoryCompatibility {
-  const product = products.find((item) => item.id === selection.productId);
+  const product = resolveProduct(selection.productId, products);
   if (!product)
     return {
       status: 'unknown',
@@ -390,14 +403,10 @@ export function assessAccessories(
     const location = selection.location;
     const locationId = accessoryLocationId(location);
     if (location.kind !== 'external' && locationId !== 'unassigned') {
-      const product = products.find(
-        (entry) => entry.id === selection.productId,
-      );
+      const product = resolveProduct(selection.productId, products);
       const used = selections
         .filter((other) => {
-          const otherProduct = products.find(
-            (entry) => entry.id === other.productId,
-          );
+          const otherProduct = resolveProduct(other.productId, products);
           return (
             other.location.kind === location.kind &&
             accessoryLocationId(other.location) === locationId &&
