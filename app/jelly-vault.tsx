@@ -56,7 +56,11 @@ export default function JellyVault({
     [family, size, query],
   );
   const items = useMemo(
-    () => filtered.slice(page * 2208, (page + 1) * 2208),
+    // Interleave the two trays so late collections also appear on opening.
+    () =>
+      filtered.length <= 2208
+        ? filtered
+        : filtered.filter((_, i) => i % 2 === page),
     [filtered, page],
   );
   const current = items.includes(choice) ? choice : items[0];

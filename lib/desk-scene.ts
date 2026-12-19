@@ -587,7 +587,7 @@ export function createDeskScene(invalidate: () => void) {
     3.2,
     0.35,
   );
-  for (let i = 0; i < 16; i++)
+  const meters = Array.from({ length: 16 }, (_, i) =>
     mesh(
       new THREE.BoxGeometry(0.35, 0.045, 0.08),
       brass,
@@ -595,7 +595,8 @@ export function createDeskScene(invalidate: () => void) {
       -3.75 + i * 0.5,
       3.16,
       0.36,
-    );
+    ),
+  );
 
   const lamp = new THREE.Group();
   lamp.position.set(-14, -0.2, -11);
@@ -637,6 +638,22 @@ export function createDeskScene(invalidate: () => void) {
   const lampLight = new THREE.PointLight('#ffddb0', 16, 18, 2);
   lampLight.position.set(-10.6, 6.8, -10.5);
   group.add(lampLight);
+  const dust = new THREE.BufferGeometry();
+  const grains = new THREE.BufferAttribute(new Float32Array(96 * 3), 3);
+  dust.setAttribute('position', grains);
+  const gold = new THREE.PointsMaterial({
+    color: '#ffedbd',
+    transparent: true,
+    opacity: 0.29,
+    size: 0.034,
+    depthWrite: false,
+  });
+  const motes = new THREE.Points(dust, gold);
+  motes.frustumCulled = false;
+  motes.layers.set(1);
+  group.add(motes);
+  geometries.add(dust);
+  materials.add(gold);
 
   const headphoneStand = new THREE.Group();
   headphoneStand.position.set(15, -0.2, -10.7);
@@ -804,6 +821,23 @@ export function createDeskScene(invalidate: () => void) {
         mesh.instanceMatrix.needsUpdate = true;
       });
       steamMaterial.uniforms.time.value = time + impulse * 0.04;
+      lampLight.intensity = 16 + 0.14 * Math.sin(time * 0.68) + impulse * 0.6;
+      meters.forEach((bar, i) => {
+        const level =
+          (0.5 + 0.5 * Math.sin(time * 2.1 + i * 0.79)) * (0.8 + impulse * 2);
+        bar.scale.y = 1 + level * 3;
+        bar.position.y = 3.16 + level * 0.0675;
+      });
+      for (let i = 0; i < grains.count; i++) {
+        const age = (i * 0.618034 + time * 0.041) % 1;
+        grains.setXYZ(
+          i,
+          -10.6 + 2.2 * Math.cos(i * 3.72) + 0.34 * Math.sin(time * 0.47 + i),
+          1 + 5.4 * age,
+          -9 + 2 * Math.sin(i * 2.48) + 0.17 * Math.cos(i + time),
+        );
+      }
+      grains.needsUpdate = true;
       const local = camera.position.clone();
       mug.worldToLocal(local);
       steam.rotation.y = Math.atan2(local.x, local.z);

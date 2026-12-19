@@ -32,12 +32,21 @@ export function kit(scene: T.Group) {
     const code =
       [
         /Koi|Betta|Veil/i,
-        /Mote|Ember|Spark/i,
+        /Mote|Ember|Spark|bubbles/i,
         /Leaf|Branch/,
-        /Rune|Shard|Relic|Prism|Ring/,
+        /Rune|Shard|Relic|Prism/,
         /Screen|Window|Sun|Fissure/,
-        /Curl|Face|Tail|Eye|Ear|Berry|Stick/,
+        /Curl|Face|Tail|Ear|Berry|Stick|DragonBody/,
+        /Eye/,
+        /Planet|Ring/,
+        /Petal|lotus|lily_pad/,
       ].findIndex((re) => re.test(node.name)) + 1;
+    // Preserve each Blender part's pivot before combining draw calls.
+    g.computeBoundingBox();
+    const center = g.boundingBox!.getCenter(new T.Vector3());
+    const pivots = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < pivots.length; i += 3) center.toArray(pivots, i);
+    g.setAttribute('pivot', new T.BufferAttribute(pivots, 3));
     const data = new Float32Array(g.attributes.position.count * 4);
     for (let i = 0; i < data.length; i += 4)
       data.set([color.r, color.g, color.b, code], i);
@@ -61,25 +70,62 @@ export function paint(seed: number, accent: string, family: number) {
       family: { value: family },
     },
     vertexShader: `
- attribute vec4 pigment;uniform float time,phase,wave,family,height; varying vec3 n,c,p;
+ attribute vec3 pivot;attribute vec4 pigment;uniform float time,phase,wave,family,height; varying vec3 n,c,p;varying float display;
  void main(){p=position;c=pigment.rgb;n=normalMatrix*normal;
  float t=time*(1.4+.066*family)+phase; float a=pigment.a;
- if(a==1.){p.x+=.043*sin(t);p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);}
- if(a==2.){p.y+=.057*sin(t+12.*p.x)*(family==10.?-1.:1.);c*=1.3+sin(3.*t+43.*p.z)+wave*3.;}
- if(a==3.)p.x+=.035*sin(t+p.y*3.)*smoothstep(.19,.65,p.y);
- if(a==4.){p.y+=.022*sin(t+p.z*7.);c*=1.3+.66*sin(t*2.+p.x*17.)+wave;}
- if(a==5.)c*=1.25+.7*sin(p.y*190.-time*15.)+wave;
- if(a==6.)p.y+=.013*sin(t)*smoothstep(.16,.56,p.y);
+ display=0.;
+ float id=dot(pivot,vec3(17.,29.,43.));
+ if(a==1.){
+   p.x+=(.043+.025*wave)*sin(t);
+   p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);
+   if(family==0.) p.y+=.012*cos(t+6.*p.z);
+   else p.y+=.014*sin(3.*t-18.*p.x)*smoothstep(.0,.28,abs(p.x));
+ }
+ if(a==2.){
+   float age=fract(id+time*(family==2.?.52:family==10.?.16:.23));
+   float fade=smoothstep(0.,.12,min(age,1.-age));
+   if(family==8.){p.xz+=.035*vec2(sin(t+id),cos(.78*t+id));p.y+=.03*sin(id+t*.7);}
+   else if(family==9.){p=pivot+fade*(p-pivot);p.x+=(age-.5)*.26;p.y-=(age-.5)*.09;c*=2.*fade;}
+   else if(family==7.){p.x+=.06*sin(id+t*.46);p.z+=.025*cos(t+id);}
+   else if(family==2.||family==6.||family==10.||family==12.){
+     p=pivot+fade*(p-pivot);p.y+=.18+.25*(family==10.?1.-age:age)-pivot.y;
+     p.x+=(.014+wave*.015)*sin(age*7.+id);
+     if(family==2.) c+=vec3(1.,.19,.01)*fade*(1.+3.*wave);
+     if(family==12.)p.x+=age*.024*sin(t+id);
+   }else p.y+=.034*sin(t+id);
+   c*=1.3+sin(3.*t+id)+wave*3.;
+ }
+ if(a==3.)p.x+=(.035+wave*.01)*sin(t+p.y*3.+(family==6.?p.z*6.:0.))*smoothstep(.19,.65,p.y);
+ if(a==4.){
+   if(family==7.||family==9.)p.y+=.022*sin(t+id);
+   if(family==13.)c+=vec3(.8,.61,.25)*pow(max(0.,cos(13.*p.x-2.*t)),20.);
+   c*=1.3+.66*sin(t*2.+p.x*17.)+wave;
+ }
+ if(a==5.){
+   if(family==3.||family==4.)display=1.;
+   if(family==5.)c*=.7+step(.3,sin(id+floor(time*3.)));
+   if(family==10.)c*=1.3+.75*sin(t+9.*p.x);
+   c*=1.25+wave;
+ }
+ if(a==6.||a==7.){
+   p.y+=.013*sin(t)*smoothstep(.16,.56,p.y);
+   if(a==7.)p.y-=(position.y-pivot.y)*.93*(1.-smoothstep(.01,.095,abs(mod(time+phase,3.7)-1.)));
+   if(family==4.)p.x+=(p.y-pivot.y)*.23*sin(2.*t);
+   if(family==12.)c+=.17*pow(max(0.,cos(t+15.*p.x)),16.);
+ }
+ if(a==8.){float angle=.26*sin(t*.4);mat2 orbit=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));p.xz=orbit*p.xz;vec3 v=normal;v.xz=orbit*v.xz;n=normalMatrix*v;}
+ if(a==9.)p.y+=.009*sin(t+id);
  float foot=2.8/19.05;
  p.y+=max(0.,p.y-foot)*(height-1.)*1.28;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `
- uniform vec3 tint;uniform float time,phase,wave;varying vec3 n,c,p;
+ uniform vec3 tint;uniform float time,phase,wave;varying vec3 n,c,p;varying float display;
  void main(){vec3 N=normalize(n); float l=max(0.,dot(N,normalize(vec3(-.4,.8,.6))));
  float u=time*2.+phase;float caust=pow(.5+.5*sin(p.x*23.+sin(u+p.z*21.)*2.+u),7.);
  vec3 col=c*(.37+l*1.19)+pow(max(0.,dot(N,normalize(vec3(-.45,.55,1.)))),26.)*.37;
  col+=tint*(.008+.028*caust+wave*.54)*(.22+1.-smoothstep(.15,.31,p.y))*smoothstep(.13,.15,p.y);
  col*=.38+.62*smoothstep(.10,.155,p.y);
+ if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
