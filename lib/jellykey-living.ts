@@ -98,12 +98,17 @@ export function createLivingJellyKeycap({
   const field = { value: null as T.Texture | null };
   const angle = { value: 0 };
   const calibrated = macro && widthU === 1 && variant.profile === 'Droplet';
-  shellMat.customProgramCacheKey = () => (calibrated ? 'studio' : 'standard');
+  const betta = calibrated && variant.familyId === 'betta-saga';
+  const secondary = { value: null as T.Texture | null };
+  shellMat.customProgramCacheKey = () =>
+    betta ? 'betta-return' : calibrated ? 'studio' : 'standard';
   shellMat.onBeforeCompile = (shader) => {
     if (calibrated) {
       shader.uniforms.field = field;
       shader.uniforms.angle = angle;
+      if (betta) shader.uniforms.secondary = secondary;
       shader.fragmentShader =
+        (betta ? '#define BETTA_RETURN\nuniform sampler2D secondary;\n' : '') +
         studioProbe +
         shader.fragmentShader.replace(
           '#include <colorspace_fragment>',
@@ -117,7 +122,9 @@ export function createLivingJellyKeycap({
         glass+=vec3(.003,.013,.031)*depthBand*(1.-fresnel)*plinthReturn;
         // An opaque actor intercepts the back-wall path, not the front glint.
         float cover=smoothstep(.042,.078,max(through.g,max(through.r,through.b)));
-        glass*=1.-cover*.97*smoothstep(.24,.58,abs(dot(dir,normal)));
+        float crown=smoothstep(.72,.95,worldN.y);
+        vec3 front=glass*(.018+.08*crown)+max(glass-.48,0.)*.18*crown;
+        glass=mix(glass,front,cover*smoothstep(.24,.58,abs(dot(dir,normal))));
         glass*=1.-.56*smoothstep(.54,.94,glass.r)*(1.-smoothstep(.0,.24,abs(worldN.y)))*smoothstep(.46,.67,abs(dot(dir,normal)));
         gl_FragColor.rgb=glass+gl_FragColor.rgb*(1.-glass);
         #include <colorspace_fragment>`,
@@ -216,6 +223,8 @@ export function createLivingJellyKeycap({
     group,
     paintMat,
     field,
+    secondary,
+    betta,
     calibrated,
     angle,
     variant,

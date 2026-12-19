@@ -71,7 +71,20 @@ vec3 probe(vec3 w,float index,float delta){
  float z=length(vec3(28.,47.,62.))*1.21-dot(q,axis);
  vec2 uv=.5+vec2(dot(q,right),dot(q,up))*85./(z*vec2(36.,27.));
  vec2 offset=vec2(mod(index,4.),3.-floor(mod(index,16.)/4.));
- return texture2D(field,(offset+clamp(uv,.002,.998))*.25).rgb;
+ vec2 st=(offset+clamp(uv,.002,.998))*.25;
+ vec3 direct=texture2D(field,st).rgb;
+ #ifdef BETTA_RETURN
+ // The same shell is present in both bakes. Retain its native caustics
+ // and only add the signed difference due to secondary actor paths.
+ vec2 tile=vec2(mod(index,8.),7.-floor(mod(index,64.)/8.));
+ vec3 bounced=texture2D(secondary,(tile+clamp(uv,.003,.997))*.125).rgb;
+ vec3 blank=textureLod(field,st,1.).rgb;
+ vec3 change=bounced-blank;
+ float mask=1.-smoothstep(.035,.20,max(blank.r,bounced.r));
+ return max(vec3(0.),direct+change*mask);
+ #else
+ return direct;
+ #endif
 }
 vec3 studioAt(vec3 w){
  float stepAngle=6.28318530718/64.;
@@ -102,7 +115,12 @@ export function paint(seed: number, accent: string, family: number) {
  display=0.;
  float id=dot(pivot,vec3(17.,29.,43.));
  if(a==1.){
-   if(family==1.){t=time*1.466+.17*sin(phase)*sin(time);p.xy=vec2(.04,.42)+(p.xy-vec2(.04,.42))*vec2(.94,c.g>c.r && c.b<.55?1.12:.87);}
+   if(family==1.){
+     t=time*1.466+.17*sin(phase)*sin(time);
+     float fan=1.-smoothstep(-.19,-.13,p.x);
+     p.xy=vec2(.04,.425)+(p.xy-vec2(.04,.42))*vec2(.91,mix(1.03,.78,fan));
+     p.z*=1.-.16*fan;
+   }
    p.x+=(.043+.025*wave)*sin(t);
    p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);
    if(family==0.) p.y+=.012*cos(t+6.*p.z);
@@ -174,11 +192,17 @@ export function paint(seed: number, accent: string, family: number) {
      col=pigmentLight+.025*texture2D(transport,atlas).rgb+
         .58*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),320.)+
         .21*pow(max(0.,dot(N,normalize(vec3(-.51,.58,.76)))),240.)+rim*.025;
-     if(c.b>.55) col+=vec3(.11,.34,.54)*(.55+.45*l);
+     if(c.b>.55) col+=vec3(.48,.43,.42)*(.55+.45*l);
      if(c.g>c.r && c.b<.55){
-       vec3 strip=normalize(vec3(.44,.49,.75));
-       col=pigmentLight+vec3(.0,.033,.043)+.76*pow(max(0.,dot(N,strip)),85.)+
-           .31*pow(max(0.,dot(N,normalize(vec3(-.47,.73,.55)))),120.);
+       // Long softbox above the body and two pin lights near the lens.
+       // Evaluate their footprints on the reflected view, not a diffuse ramp.
+       vec3 R=reflect(vec3(0.,0.,-1.),N);
+       vec2 box=(R.xy-vec2(-.48,.82))/vec2(.27,.055);
+       float strip=exp(-dot(box,box))*smoothstep(-.2,.2,R.z);
+       float pins=pow(max(0.,dot(R,normalize(vec3(.18,.15,1.)))),64.)+
+                  pow(max(0.,dot(R,normalize(vec3(.20,-.29,1.)))),78.);
+       col=pigmentLight*vec3(.08,.98,1.)+vec3(.0,.031,.037)+
+           vec3(.69,.91,1.)*(strip*.48+pins*.65)+rim*.02;
      }
    }
  }

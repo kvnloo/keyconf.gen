@@ -345,13 +345,53 @@ for idx, (pos, power, size, col) in enumerate(
 ):
     r.add_area_light("Strip" + str(idx), pos, target, power, size, col)
 scene.view_settings.exposure = -0.54
+if "--indirect" in sys.argv:
+    # Only secondary returns: primary transmission stays live in WebGL.
+    assert k == 1
+    indirect = {}
+    for ob in root.children_recursive:
+        if ob.type != 'MESH' or ob.name in ('ResinShell', 'Stone_Base'):
+            continue
+        for slot in ob.material_slots:
+            src = slot.material
+            if not src:
+                continue
+            if src not in indirect:
+                mat = src.copy()
+                mat.use_nodes = True
+                tree = mat.node_tree
+                out = next(n for n in tree.nodes if n.type == 'OUTPUT_MATERIAL')
+                original = out.inputs[0].links[0].from_socket
+                mix = tree.nodes.new('ShaderNodeMixShader')
+                clear = tree.nodes.new('ShaderNodeBsdfTransparent')
+                path = tree.nodes.new('ShaderNodeLightPath')
+                depth = tree.nodes.new('ShaderNodeMath')
+                depth.operation = 'MAXIMUM'
+                tree.links.new(path.outputs['Glossy Depth'], depth.inputs[0])
+                tree.links.new(path.outputs['Diffuse Depth'], depth.inputs[1])
+                tree.links.new(depth.outputs[0], mix.inputs[0])
+                tree.links.new(clear.outputs[0], mix.inputs[1])
+                tree.links.new(original, mix.inputs[2])
+                tree.links.new(mix.outputs[0], out.inputs[0])
+                indirect[src] = mat
+            slot.material = indirect[src]
+    scene.cycles.transparent_max_bounces = 64
+    scene.render.resolution_percentage = 50
+    scene.cycles.samples = 32
+    bpy.ops.wm.save_as_mainfile(filepath='/home/user/indirect.blend')
+    for i in range(64):
+        root.rotation_euler.z = tau * i / 64
+        scene.render.filepath = f'/home/user/return{i:02}.png'
+        bpy.ops.render.render(write_still=True)
+    sys.exit(0)
 if "--transfer" in sys.argv:
     # Fourfold symmetric Droplet blank. No actors in this directional light field.
     assert k == 1
     for ob in root.children_recursive:
         ob.hide_render = ob.name not in ('ResinShell', 'Stone_Base')
-    scene.render.resolution_percentage = 80
-    scene.cycles.samples = 48
+    scene.render.resolution_percentage = 100
+    scene.cycles.samples = 96
+    scene.render.filter_size = 0.85
     bpy.ops.wm.save_as_mainfile(filepath='/home/user/optical.blend')
     for i in range(16):
         root.rotation_euler.z = tau * i / 64

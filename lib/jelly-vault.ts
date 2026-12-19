@@ -138,7 +138,11 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       key.update(clock, 0, 0);
       key.group.rotation.y = turn + clock * 0.44;
       key.angle.value = key.group.rotation.y;
-      const calibrated = Boolean(key.calibrated && key.field.value?.image);
+      const calibrated = Boolean(
+        key.calibrated &&
+        key.field.value?.image &&
+        (!key.betta || key.secondary.value?.image),
+      );
       uniforms.field.value = key.field.value;
       uniforms.angle.value = key.angle.value;
       canvas.dataset.probe = String(calibrated);
@@ -303,6 +307,11 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       const field = texture('models/jellykeys/droplet-field.webp');
       field.colorSpace = T.SRGBColorSpace;
       current.field.value = field;
+      if (current.betta) {
+        const secondary = texture('models/jellykeys/betta-return.webp');
+        secondary.colorSpace = T.SRGBColorSpace;
+        current.secondary.value = secondary;
+      }
       // Only the primary view sees the polished surface. Projecting the
       // studio inside the transmission pass would duplicate its reflection.
       current.paintMat.onBeforeRender = (renderer) => {
