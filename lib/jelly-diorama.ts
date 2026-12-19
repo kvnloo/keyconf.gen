@@ -102,7 +102,7 @@ export function paint(seed: number, accent: string, family: number) {
  display=0.;
  float id=dot(pivot,vec3(17.,29.,43.));
  if(a==1.){
-   if(family==1.){t=time*1.466+.17*sin(phase)*sin(time);p.xy=vec2(.04,.42)+(p.xy-vec2(.04,.42))*vec2(.94,.87);}
+   if(family==1.){t=time*1.466+.17*sin(phase)*sin(time);p.xy=vec2(.04,.42)+(p.xy-vec2(.04,.42))*vec2(.94,c.g>c.r && c.b<.55?1.12:.87);}
    p.x+=(.043+.025*wave)*sin(t);
    p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);
    if(family==0.) p.y+=.012*cos(t+6.*p.z);
@@ -166,15 +166,20 @@ export function paint(seed: number, accent: string, family: number) {
  if(baked && family==1.){
    // The optical field already contains the polished plinth. Avoid a second
    // caustic layer and preserve saturated pigment under the broad strip.
-   if(p.y<.151) col=c*(.08+.48*l*l)+vec3(.003,.02,.047)*(.75+.25*caust);
+   if(p.y<.151) col=c*(.04+.18*l*l)+vec3(.002,.009,.019)*(.75+.25*caust);
    else {
      vec3 pigmentLight=c*(.09+.60*l);
-     if(c.g>c.r && c.b<.55) pigmentLight*=vec3(.24,.83,.68);
+     if(c.g>c.r && c.b<.55) pigmentLight*=vec3(.14,.94,.79);
      float rim=pow(1.-abs(N.z),3.);
      col=pigmentLight+.025*texture2D(transport,atlas).rgb+
         .58*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),320.)+
         .21*pow(max(0.,dot(N,normalize(vec3(-.51,.58,.76)))),240.)+rim*.025;
-     if(c.b>.55) col+=vec3(.19,.28,.41)*(.55+.45*l);
+     if(c.b>.55) col+=vec3(.11,.34,.54)*(.55+.45*l);
+     if(c.g>c.r && c.b<.55){
+       vec3 strip=normalize(vec3(.44,.49,.75));
+       col=pigmentLight+vec3(.0,.033,.043)+.76*pow(max(0.,dot(N,strip)),85.)+
+           .31*pow(max(0.,dot(N,normalize(vec3(-.47,.73,.55)))),120.);
+     }
    }
  }
  if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}

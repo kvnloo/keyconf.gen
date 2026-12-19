@@ -111,11 +111,12 @@ export function createLivingJellyKeycap({
         vec3 glass=studioAt(vWorldPosition);
         // Return the strip's blue scatter through the lower optical path.
         float depthBand=smoothstep(.14,.24,vWorldPosition.y)*(1.-smoothstep(.32,.52,vWorldPosition.y));
-        vec2 bounceUV=vec2(.5,.5)+(uvHit-.5)*vec2(-.86,-.76)+normal.xy*.11;
-        vec3 bounce=textureLod(transmissionSamplerMap,clamp(bounceUV,.001,.999),0.).rgb;
-        glass+=(vec3(.003,.012,.025)+min(bounce,vec3(.16))*.17)*depthBand*(1.-fresnel);
+        // Use the empty-field return for the base; a mirrored screen ray
+        // would show moving fins through solid jade. Preserve socket contrast.
+        float plinthReturn=smoothstep(.006,.019,glass.r);
+        glass+=vec3(.003,.013,.031)*depthBand*(1.-fresnel)*plinthReturn;
         // An opaque actor intercepts the back-wall path, not the front glint.
-        float cover=smoothstep(.045,.16,max(through.g,max(through.r,through.b)));
+        float cover=smoothstep(.042,.078,max(through.g,max(through.r,through.b)));
         glass*=1.-cover*.97*smoothstep(.24,.58,abs(dot(dir,normal)));
         glass*=1.-.56*smoothstep(.54,.94,glass.r)*(1.-smoothstep(.0,.24,abs(worldN.y)))*smoothstep(.46,.67,abs(dot(dir,normal)));
         gl_FragColor.rgb=glass+gl_FragColor.rgb*(1.-glass);
