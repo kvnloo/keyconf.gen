@@ -93,8 +93,56 @@ export function createLivingJellyKeycap({
     depthWrite: macro,
     emissive: accent,
   });
-  // Narrow studio strips reflected in the polished crown, independent of world IBL.
+  // Reproject empty-shell radiance into adjacent Cycles views. The moving
+  // miniature is refracted separately from the live transmission buffer.
+  const field = { value: null as T.Texture | null };
+  const angle = { value: 0 };
+  const calibrated = macro && widthU === 1 && variant.profile === 'Droplet';
+  shellMat.customProgramCacheKey = () => (calibrated ? 'studio' : 'standard');
   shellMat.onBeforeCompile = (shader) => {
+    if (calibrated) {
+      shader.uniforms.field = field;
+      shader.uniforms.angle = angle;
+      shader.fragmentShader =
+        `uniform sampler2D field; uniform float angle;
+      vec3 probe(vec3 w,float index,float delta){
+        float s=sin(delta),c=cos(delta);
+        w.xz=mat2(c,-s,s,c)*w.xz;
+        vec3 axis=normalize(vec3(28.,47.,62.));
+        vec3 right=normalize(cross(vec3(0.,1.,0.),axis));
+        vec3 up=cross(axis,right);
+        vec3 q=w*19.05-vec3(0.,7.,0.);
+        float z=length(vec3(28.,47.,62.))*1.21-dot(q,axis);
+        vec2 uv=.5+vec2(dot(q,right),dot(q,up))*85./(z*vec2(36.,27.));
+        vec2 offset=vec2(mod(index,4.),3.-floor(mod(index,16.)/4.));
+        return texture2D(field,(offset+clamp(uv,.002,.998))*.25).rgb;
+      }\n` +
+        shader.fragmentShader.replace(
+          '#include <colorspace_fragment>',
+          `
+        float stepAngle=6.28318530718/64.;
+        float frameIndex=angle/stepAngle;
+        float f=fract(frameIndex);
+        vec3 glass=mix(probe(vWorldPosition,floor(frameIndex),-f*stepAngle),
+                       probe(vWorldPosition,floor(frameIndex)+1.,(1.-f)*stepAngle),f);
+        gl_FragColor.rgb=glass+gl_FragColor.rgb*(1.-glass);
+        #include <colorspace_fragment>`,
+        );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 dir=normalize(vViewPosition);
+        vec3 ray=refract(-dir,normal,1./1.54);
+        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+        vec3 hit=-vViewPosition+ray*mix(.51,.31,smoothstep(.4,.8,worldN.y));
+        vec2 uvHit=.5+hit.xy/(-hit.z)*85./27.*vec2(transmissionSamplerSize.y/transmissionSamplerSize.x,1.);
+        vec3 through=textureLod(transmissionSamplerMap,clamp(uvHit,.001,.999),0.).rgb;
+        float fresnel=pow(1.-abs(dot(normal,dir)),5.);
+        outgoingLight=through*exp(-vec3(.38,.14,.10)*length(hit+vViewPosition))*(1.-fresnel)*smoothstep(.11,.24,vWorldPosition.y);
+        #include <opaque_fragment>`,
+      );
+      return;
+    }
     if (macro)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <transmission_pars_fragment>',
@@ -172,6 +220,10 @@ export function createLivingJellyKeycap({
           .catch(() => false);
   return {
     group,
+    paintMat,
+    field,
+    calibrated,
+    angle,
     variant,
     worldPos: new T.Vector3(),
     ready,

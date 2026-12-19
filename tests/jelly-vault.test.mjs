@@ -22,7 +22,7 @@ test('vault pages partition the complete catalog without duplicate IDs', () => {
   }
   assert.equal(findJellyKeyVariant(jellyKeyVariants[0].id + '::invalid'), null);
 });
-test('each kit has Draco, UVs, a resin mesh and two decodable-format WebP headers', () => {
+test('each kit has Draco, UVs, a resin mesh and Cycles WebP layers', () => {
   for (const { archetypeGlb } of jellyKeyFamilies) {
     const path = 'public/' + archetypeGlb;
     const glb = readFileSync(path);
@@ -37,7 +37,15 @@ test('each kit has Draco, UVs, a resin mesh and two decodable-format WebP header
         m.primitives.every((p) => 'TEXCOORD_0' in p.attributes),
       ),
     );
-    for (const suffix of ['.webp', '-passes.webp'])
+    assert.match(json.asset.generator, /Blender.*v5\./);
+    for (const suffix of [
+      '.webp',
+      '-passes.webp',
+      '-surface.webp',
+      '-light.webp',
+      '-albedo.webp',
+      '-normal.webp',
+    ])
       assert.equal(
         readFileSync(path.replace('.glb', suffix)).toString('ascii', 8, 12),
         'WEBP',

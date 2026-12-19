@@ -23,7 +23,7 @@ export function kit(scene: T.Group) {
       return;
     }
     for (const attr of Object.keys(g.attributes))
-      if (!['position', 'normal'].includes(attr)) g.deleteAttribute(attr);
+      if (!['position', 'normal', 'uv'].includes(attr)) g.deleteAttribute(attr);
     if (!g.attributes.normal) g.computeVertexNormals();
     const m = node.material as T.MeshStandardMaterial;
     const color = m.color
@@ -68,10 +68,14 @@ export function paint(seed: number, accent: string, family: number) {
       phase: { value: seed % 997 },
       tint: { value: new T.Color(accent) },
       family: { value: family },
+      transport: { value: null },
+      surface: { value: null },
+      baked: { value: false },
     },
     vertexShader: `
  attribute vec3 pivot;attribute vec4 pigment;uniform float time,phase,wave,family,height; varying vec3 n,c,p;varying float display;
- void main(){p=position;c=pigment.rgb;n=normalMatrix*normal;
+ varying vec2 atlas;
+ void main(){atlas=uv;p=position;c=pigment.rgb;n=normalMatrix*normal;
  float t=time*(1.4+.066*family)+phase; float a=pigment.a;
  display=0.;
  float id=dot(pivot,vec3(17.,29.,43.));
@@ -119,10 +123,18 @@ export function paint(seed: number, accent: string, family: number) {
  p.y+=max(0.,p.y-foot)*(height-1.)*1.28;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `
+ varying vec2 atlas;uniform sampler2D transport,surface;uniform bool baked;
  uniform vec3 tint;uniform float time,phase,wave;varying vec3 n,c,p;varying float display;
  void main(){vec3 N=normalize(n); float l=max(0.,dot(N,normalize(vec3(-.4,.8,.6))));
  float u=time*2.+phase;float caust=pow(.5+.5*sin(p.x*23.+sin(u+p.z*21.)*2.+u),7.);
  vec3 col=c*(.37+l*1.19)+pow(max(0.,dot(N,normalize(vec3(-.45,.55,1.)))),26.)*.37;
+ if(baked){
+   vec3 data=texture2D(surface,atlas).rgb;
+   vec3 light=texture2D(transport,atlas).rgb;
+   float gloss=pow(max(0.,dot(N,normalize(vec3(-.42,.64,.74)))),mix(140.,9.,data.r));
+   col=mix(col,light,.58)+gloss*(1.-data.r)*.32;
+   col+=c*(data.b*(.35+.14*sin(u))+.07*caust*(1.-data.g));
+ }
  col+=tint*(.008+.028*caust+wave*.54)*(.22+1.-smoothstep(.15,.31,p.y))*smoothstep(.13,.15,p.y);
  col*=.38+.62*smoothstep(.10,.155,p.y);
  if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}

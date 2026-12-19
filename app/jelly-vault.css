@@ -13,7 +13,9 @@ dialog.jv {
   color-scheme: dark;
 }
 dialog.jv::backdrop {
-  background: #021014bd;
+  /* Keep the moving desk out of the modal's compositing surface. */
+  background: #021014;
+  backdrop-filter: none;
 }
 .jv .jv-title,
 .jv-tools,

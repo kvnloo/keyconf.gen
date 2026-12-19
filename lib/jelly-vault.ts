@@ -65,11 +65,12 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     ? new T.Mesh(
         new T.PlaneGeometry(100, 100),
         new T.ShaderMaterial({
-          uniforms: { span: { value: 1 } },
+          uniforms: { span: { value: 1 }, inGlass: { value: false } },
           vertexShader: `varying vec2 uvFloor;
       void main(){uvFloor=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-          fragmentShader: `uniform mat4 modelMatrix; varying vec2 uvFloor; uniform float span;
+          fragmentShader: `uniform mat4 modelMatrix; varying vec2 uvFloor; uniform float span; uniform bool inGlass;
       void main(){
+        if(inGlass){gl_FragColor=vec4(.001,.005,.009,1.);return;}
         vec2 q=abs(uvFloor)-vec2(span*.5-.105,.395);
         float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.079;
         vec3 w=(modelMatrix*vec4(uvFloor,0.,1.)).xyz;
@@ -89,6 +90,11 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       )
     : null;
   if (floor) {
+    floor.onBeforeRender = () => {
+      floor.material.uniforms.inGlass.value = Boolean(
+        key?.calibrated && r.getRenderTarget(),
+      );
+    };
     floor.rotation.order = 'YXZ';
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.003;
@@ -114,8 +120,14 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     if (!active) return;
     time.value = clock;
     if (key) {
+      const uniforms = key.paintMat.uniforms;
+      uniforms.baked.value = Boolean(
+        uniforms.transport.value?.image && uniforms.surface.value?.image,
+      );
+      if (uniforms.baked.value) canvas.dataset.baked = key.variant.id;
       key.update(clock, 0, 0);
       key.group.rotation.y = turn + clock * 0.44;
+      key.angle.value = key.group.rotation.y;
       if (floor) {
         floor.rotation.y = key.group.rotation.y;
         floor.material.uniforms.span.value = key.variant.sizeU;
@@ -175,6 +187,13 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     camera.position.set(0.34, 0.57, 0.75).normalize().multiplyScalar(d);
     camera.position.y += 0.39;
     camera.lookAt(0, 0.39, 0);
+    camera.fov = 23;
+    if (key?.calibrated) {
+      camera.fov = T.MathUtils.radToDeg(2 * Math.atan(27 / 170));
+      camera.position.set(28, 47, 62).multiplyScalar(1.21 / 19.05);
+      camera.position.y += 7 / 19.05;
+      camera.lookAt(0, 7 / 19.05, 0);
+    }
     camera.updateProjectionMatrix();
     if (!macro && values.length) {
       cols = Math.max(1, Math.ceil(Math.sqrt((values.length * w) / h)));
@@ -263,6 +282,18 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       macro: true,
     });
     const current = key;
+    if (current.calibrated) {
+      const field = texture('models/jellykeys/droplet-field.webp');
+      field.colorSpace = T.SRGBColorSpace;
+      current.field.value = field;
+    }
+    // GLTFLoader uses upper-left UVs. Keep these textures scoped to this vault.
+    const light = texture(plate(v).replace('.webp', '-light.webp'));
+    const surface = texture(plate(v).replace('.webp', '-surface.webp'));
+    light.flipY = surface.flipY = false;
+    light.colorSpace = T.SRGBColorSpace;
+    current.paintMat.uniforms.transport.value = light;
+    current.paintMat.uniforms.surface.value = surface;
     if (floor) scene.add(floor);
     scene.add(key.group);
     size();

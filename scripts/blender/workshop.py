@@ -336,6 +336,19 @@ for idx, (pos, power, size, col) in enumerate(
 ):
     r.add_area_light("Strip" + str(idx), pos, target, power, size, col)
 scene.view_settings.exposure = -0.54
+if "--transfer" in sys.argv:
+    # Fourfold symmetric Droplet blank. No actors in this directional light field.
+    assert k == 1
+    for ob in root.children_recursive:
+        ob.hide_render = ob.name not in ('ResinShell', 'Stone_Base')
+    scene.render.resolution_percentage = 80
+    scene.cycles.samples = 48
+    bpy.ops.wm.save_as_mainfile(filepath='/home/user/optical.blend')
+    for i in range(16):
+        root.rotation_euler.z = tau * i / 64
+        scene.render.filepath = f'/home/user/field{i:02}.png'
+        bpy.ops.render.render(write_still=True)
+    sys.exit(0)
 if "--orbit" in sys.argv:
     scene.render.resolution_percentage = 60
     scene.cycles.samples = 32
@@ -347,7 +360,11 @@ if "--orbit" in sys.argv:
     sys.exit(0)
 scene.render.filepath = "/home/user/key.png"
 bpy.ops.render.render(write_still=True)
-# Screen-space material passes for the distant tray; no resin occlusion in data channels.
+if bpy.app.version >= (5, 0, 0):
+    from bake_interior import bake
+    bake(root, scene)
+    sys.exit(0)
+# Legacy 4.x screen-space material passes for the distant tray.
 for ob in root.children_recursive:
     if "ResinShell" in ob.name:
         ob.hide_render = True
