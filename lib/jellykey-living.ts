@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { jellyKeyFamilies, type JellyKeyVariant } from './jellykey-catalog.ts';
-import { kit, paint } from './jelly-diorama.ts';
+import { kit, paint, studioProbe } from './jelly-diorama.ts';
 export type TypingRipple = {
   x: number;
   z: number;
@@ -104,27 +104,11 @@ export function createLivingJellyKeycap({
       shader.uniforms.field = field;
       shader.uniforms.angle = angle;
       shader.fragmentShader =
-        `uniform sampler2D field; uniform float angle;
-      vec3 probe(vec3 w,float index,float delta){
-        float s=sin(delta),c=cos(delta);
-        w.xz=mat2(c,-s,s,c)*w.xz;
-        vec3 axis=normalize(vec3(28.,47.,62.));
-        vec3 right=normalize(cross(vec3(0.,1.,0.),axis));
-        vec3 up=cross(axis,right);
-        vec3 q=w*19.05-vec3(0.,7.,0.);
-        float z=length(vec3(28.,47.,62.))*1.21-dot(q,axis);
-        vec2 uv=.5+vec2(dot(q,right),dot(q,up))*85./(z*vec2(36.,27.));
-        vec2 offset=vec2(mod(index,4.),3.-floor(mod(index,16.)/4.));
-        return texture2D(field,(offset+clamp(uv,.002,.998))*.25).rgb;
-      }\n` +
+        studioProbe +
         shader.fragmentShader.replace(
           '#include <colorspace_fragment>',
           `
-        float stepAngle=6.28318530718/64.;
-        float frameIndex=angle/stepAngle;
-        float f=fract(frameIndex);
-        vec3 glass=mix(probe(vWorldPosition,floor(frameIndex),-f*stepAngle),
-                       probe(vWorldPosition,floor(frameIndex)+1.,(1.-f)*stepAngle),f);
+        vec3 glass=studioAt(vWorldPosition);
         // An opaque actor intercepts the back-wall path, not the front glint.
         float cover=smoothstep(.045,.16,max(through.g,max(through.r,through.b)));
         glass*=1.-cover*.94*smoothstep(.24,.58,abs(dot(dir,normal)));

@@ -59,6 +59,25 @@ export function kit(scene: T.Group) {
   kits.set(scene, result);
   return result;
 }
+// Empty studio transfer: reproject real surfaces into neighbouring views.
+export const studioProbe = `uniform sampler2D field; uniform float angle;
+vec3 probe(vec3 w,float index,float delta){
+ float s=sin(delta),c=cos(delta);
+ w.xz=mat2(c,-s,s,c)*w.xz;
+ vec3 axis=normalize(vec3(28.,47.,62.));
+ vec3 right=normalize(cross(vec3(0.,1.,0.),axis));
+ vec3 up=cross(axis,right);
+ vec3 q=w*19.05-vec3(0.,7.,0.);
+ float z=length(vec3(28.,47.,62.))*1.21-dot(q,axis);
+ vec2 uv=.5+vec2(dot(q,right),dot(q,up))*85./(z*vec2(36.,27.));
+ vec2 offset=vec2(mod(index,4.),3.-floor(mod(index,16.)/4.));
+ return texture2D(field,(offset+clamp(uv,.002,.998))*.25).rgb;
+}
+vec3 studioAt(vec3 w){
+ float stepAngle=6.28318530718/64.;
+ float index=angle/stepAngle,f=fract(index);
+ return mix(probe(w,floor(index),-f*stepAngle),probe(w,floor(index)+1.,(1.-f)*stepAngle),f);
+}\n`;
 export function paint(seed: number, accent: string, family: number) {
   return new T.ShaderMaterial({
     uniforms: {
@@ -71,6 +90,9 @@ export function paint(seed: number, accent: string, family: number) {
       transport: { value: null },
       surface: { value: null },
       baked: { value: false },
+      field: { value: null },
+      angle: { value: 0 },
+      plinth: { value: false },
     },
     vertexShader: `
  attribute vec3 pivot;attribute vec4 pigment;uniform float time,phase,wave,family,height; varying vec3 n,c,p;varying float display;
@@ -123,7 +145,9 @@ export function paint(seed: number, accent: string, family: number) {
  float foot=2.8/19.05;
  p.y+=max(0.,p.y-foot)*(height-1.)*1.28;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `
+    fragmentShader:
+      studioProbe +
+      `uniform mat4 modelMatrix; uniform bool plinth;
  varying vec2 atlas;uniform sampler2D transport,surface;uniform bool baked;
  uniform vec3 tint;uniform float time,phase,wave,family;varying vec3 n,c,p;varying float display;
  void main(){vec3 N=normalize(n); float l=max(0.,dot(N,normalize(vec3(-.4,.8,.6))));
@@ -142,12 +166,14 @@ export function paint(seed: number, accent: string, family: number) {
    // The optical field already contains the polished plinth. Avoid a second
    // caustic layer and preserve saturated pigment under the broad strip.
    if(p.y<.151) col=c*(.08+.48*l*l);
-   else col=c*(.22+.66*l)+.19*texture2D(transport,atlas).rgb+
-      .28*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),95.);
+   else col=c*(.16+.86*l)+.09*texture2D(transport,atlas).rgb+
+      .68*pow(max(0.,dot(N,normalize(vec3(.36,.63,.69)))),78.)+
+      .39*pow(max(0.,dot(N,normalize(vec3(-.51,.58,.76)))),52.);
  }
  if(display>.5){float scan=.87+.13*sin(580.*p.y-time*14.);float sweep=fract(p.y*3.-time*.38);col=col*scan+tint*.32*exp(-35.*sweep);}
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
+ if(plinth && p.y<.15)gl_FragColor.rgb=studioAt((modelMatrix*vec4(p,1.)).xyz);
  #include <colorspace_fragment>
  }`,
   });

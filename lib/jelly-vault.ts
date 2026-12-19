@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { studioProbe } from './jelly-diorama.ts';
 // Linear studio radiance. Long softboxes and black flags stay in world space.
 function studio() {
   const pixels = new Float32Array(512 * 256 * 4);
@@ -65,10 +66,18 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     ? new T.Mesh(
         new T.PlaneGeometry(100, 100),
         new T.ShaderMaterial({
-          uniforms: { span: { value: 1 }, inGlass: { value: false } },
+          uniforms: {
+            span: { value: 1 },
+            inGlass: { value: false },
+            field: { value: null },
+            angle: { value: 0 },
+            calibrated: { value: false },
+          },
           vertexShader: `varying vec2 uvFloor;
       void main(){uvFloor=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-          fragmentShader: `uniform mat4 modelMatrix; varying vec2 uvFloor; uniform float span; uniform bool inGlass;
+          fragmentShader:
+            studioProbe +
+            `uniform mat4 modelMatrix; varying vec2 uvFloor; uniform float span; uniform bool inGlass,calibrated;
       void main(){
         if(inGlass){gl_FragColor=vec4(.001,.005,.009,1.);return;}
         vec2 q=abs(uvFloor)-vec2(span*.5-.105,.395);
@@ -83,6 +92,7 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
         float focus=exp(-pow(abs(d-.088)*13.,2.));
         col+=vec3(.09,.31,.35)*focus*(.05+.86*smoothstep(.43,.74,p.x)+.25*exp(-length(p-vec2(-.23,.61))*12.));
         col*=smoothstep(-.035,.026,d)*.9+.1;
+        if(calibrated) col=mix(studioAt(w),col,smoothstep(.86,1.55,length(p)));
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -128,7 +138,15 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       key.update(clock, 0, 0);
       key.group.rotation.y = turn + clock * 0.44;
       key.angle.value = key.group.rotation.y;
+      const calibrated = Boolean(key.calibrated && key.field.value?.image);
+      uniforms.field.value = key.field.value;
+      uniforms.angle.value = key.angle.value;
+      uniforms.plinth.value = calibrated;
+      canvas.dataset.probe = String(calibrated);
       if (floor) {
+        floor.material.uniforms.field.value = key.field.value;
+        floor.material.uniforms.angle.value = key.angle.value;
+        floor.material.uniforms.calibrated.value = calibrated;
         floor.rotation.y = key.group.rotation.y;
         floor.material.uniforms.span.value = key.variant.sizeU;
       }
