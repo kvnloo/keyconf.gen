@@ -141,7 +141,6 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       const calibrated = Boolean(key.calibrated && key.field.value?.image);
       uniforms.field.value = key.field.value;
       uniforms.angle.value = key.angle.value;
-      uniforms.plinth.value = calibrated;
       canvas.dataset.probe = String(calibrated);
       if (floor) {
         floor.material.uniforms.field.value = key.field.value;
@@ -304,6 +303,13 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       const field = texture('models/jellykeys/droplet-field.webp');
       field.colorSpace = T.SRGBColorSpace;
       current.field.value = field;
+      // Only the primary view sees the polished surface. Projecting the
+      // studio inside the transmission pass would duplicate its reflection.
+      current.paintMat.onBeforeRender = (renderer) => {
+        current.paintMat.uniforms.plinth.value = Boolean(
+          field.image && !renderer.getRenderTarget(),
+        );
+      };
     }
     // GLTFLoader uses upper-left UVs. Keep these textures scoped to this vault.
     const light = texture(plate(v).replace('.webp', '-light.webp'));

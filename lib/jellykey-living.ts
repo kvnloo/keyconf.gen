@@ -109,6 +109,9 @@ export function createLivingJellyKeycap({
           '#include <colorspace_fragment>',
           `
         vec3 glass=studioAt(vWorldPosition);
+        // Return the strip's blue scatter through the lower optical path.
+        float depthBand=smoothstep(.14,.24,vWorldPosition.y)*(1.-smoothstep(.32,.52,vWorldPosition.y));
+        glass+=vec3(.005,.024,.048)*depthBand*(1.-fresnel);
         // An opaque actor intercepts the back-wall path, not the front glint.
         float cover=smoothstep(.045,.16,max(through.g,max(through.r,through.b)));
         glass*=1.-cover*.94*smoothstep(.24,.58,abs(dot(dir,normal)));
