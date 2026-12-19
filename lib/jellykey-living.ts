@@ -26,6 +26,16 @@ export function evaluateTypingWave(
 }
 let loader: GLTFLoader | undefined;
 const cache = new Map<string, Promise<T.Group>>();
+const scaledCrowns = new WeakMap<T.BufferGeometry, T.BufferGeometry>();
+function inPitchUnits(g: T.BufferGeometry) {
+  let scaled = scaledCrowns.get(g);
+  if (!scaled) {
+    const s = 1 / 0.01905;
+    scaled = g.clone().scale(s, s, s);
+    scaledCrowns.set(g, scaled);
+  }
+  return scaled;
+}
 export function loadJellyArchetypeGlb(path: string) {
   if (!loader)
     loader = new GLTFLoader().setDRACOLoader(
@@ -135,22 +145,28 @@ export function createLivingJellyKeycap({
   const height = { Droplet: 1, Cherry: 0.69, SA: 1.06, OEM: 0.82, Cubic: 0.9 }[
     variant.profile
   ];
-  group.scale.set(
-    (widthU - 0.06) / (variant.familyId === 'zen-pond' ? 2.19 : 0.94),
-    height,
-    1,
-  );
   const ready =
     typeof document === 'undefined'
       ? Promise.resolve(false)
-      : loadJellyArchetypeGlb(variant.archetypeGlb)
-          .then((scene) => {
+      : Promise.all([
+          loadJellyArchetypeGlb(variant.archetypeGlb),
+          loadJellyArchetypeGlb('models/jellykeys/crowns.glb'),
+        ])
+          .then(([scene, crowns]) => {
             if (!group.parent) return false;
-            const { actors, shell } = kit(scene);
-            group.add(
-              new T.Mesh(actors, paintMat),
-              new T.Mesh(shell, shellMat),
+            // GLTFLoader sanitizes periods in object.name, not userData.name.
+            const blank = crowns.children.find(
+              (child) => child.userData.name === `${variant.profile}_${widthU}`,
             );
+            if (!(blank instanceof T.Mesh)) return false;
+            const interior = new T.Mesh(kit(scene).actors, paintMat);
+            interior.scale.x =
+              (widthU - 0.06) / (variant.familyId === 'zen-pond' ? 2.19 : 0.94);
+            paintMat.uniforms.height.value = height;
+            // The blank is already modeled at its intended width. Keep the base full
+            // height so the resin foot always seats on the same 2.8 mm shoulder.
+            const shell = new T.Mesh(inPitchUnits(blank.geometry), shellMat);
+            group.add(interior, shell);
             return true;
           })
           .catch(() => false);

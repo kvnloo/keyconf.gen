@@ -145,6 +145,8 @@ def build_keycap_shell(
         "Droplet": dict(h=15.5 * MM, inset=2.0 * MM, dish=-1.1 * MM, r=3.2 * MM),
         "SA": dict(h=16.0 * MM, inset=2.7 * MM, dish=1.05 * MM, r=1.8 * MM),
         "Cherry": dict(h=10.5 * MM, inset=2.1 * MM, dish=0.65 * MM, r=1.4 * MM),
+        "OEM": dict(h=12.7 * MM, inset=2.35 * MM, dish=0.85 * MM, r=1.65 * MM),
+        "Cubic": dict(h=14 * MM, inset=1.25 * MM, dish=0.38 * MM, r=1.15 * MM),
     }
     sp = specs.get(profile, specs["Droplet"])
     h = sp["h"]

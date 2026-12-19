@@ -55,12 +55,13 @@ export function paint(seed: number, accent: string, family: number) {
     uniforms: {
       time: { value: 0 },
       wave: { value: 0 },
+      height: { value: 1 },
       phase: { value: seed % 997 },
       tint: { value: new T.Color(accent) },
       family: { value: family },
     },
     vertexShader: `
- attribute vec4 pigment;uniform float time,phase,wave,family; varying vec3 n,c,p;
+ attribute vec4 pigment;uniform float time,phase,wave,family,height; varying vec3 n,c,p;
  void main(){p=position;c=pigment.rgb;n=normalMatrix*normal;
  float t=time*(1.4+.066*family)+phase; float a=pigment.a;
  if(a==1.){p.x+=.043*sin(t);p.z+=.04*sin(2.*t)+(.016+wave*.02)*sin(4.*t+16.*p.x);}
@@ -69,6 +70,8 @@ export function paint(seed: number, accent: string, family: number) {
  if(a==4.){p.y+=.022*sin(t+p.z*7.);c*=1.3+.66*sin(t*2.+p.x*17.)+wave;}
  if(a==5.)c*=1.25+.7*sin(p.y*190.-time*15.)+wave;
  if(a==6.)p.y+=.013*sin(t)*smoothstep(.16,.56,p.y);
+ float foot=2.8/19.05;
+ p.y+=max(0.,p.y-foot)*(height-1.)*1.28;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `
  uniform vec3 tint;uniform float time,phase,wave;varying vec3 n,c,p;

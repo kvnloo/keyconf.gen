@@ -59,6 +59,40 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     r.toneMapping = T.AgXToneMapping;
     scene.environmentIntensity = 1.05;
   }
+  // Satin studio floor. Evaluate contact and the edge focus in switch space,
+  // keeping the reflected softbox fixed in the room while the subject turns.
+  const floor = macro
+    ? new T.Mesh(
+        new T.PlaneGeometry(100, 100),
+        new T.ShaderMaterial({
+          uniforms: { span: { value: 1 } },
+          vertexShader: `varying vec2 uvFloor;
+      void main(){uvFloor=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+          fragmentShader: `uniform mat4 modelMatrix; varying vec2 uvFloor; uniform float span;
+      void main(){
+        vec2 q=abs(uvFloor)-vec2(span*.5-.105,.395);
+        float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.079;
+        vec3 w=(modelMatrix*vec4(uvFloor,0.,1.)).xyz;
+        vec2 p=vec2(dot(w.xz,vec2(.91,-.41)),dot(w.xz,vec2(.41,.91)));
+        float bank=exp(-pow(abs(p.x-1.38)*1.7,2.));
+        float pool=exp(-length(p-vec2(.96,-.76))*.95);
+        vec3 col=vec3(.004,.022,.027)+vec3(.003,.107,.14)*pool;
+        col+=vec3(.63,.88,.9)*bank*smoothstep(-1.3,.6,p.y);
+        col*=1.-.85*exp(-max(0.,d)*4.)*(1.-smoothstep(-.5,.8,p.x));
+        float focus=exp(-pow(abs(d-.088)*13.,2.));
+        col+=vec3(.09,.31,.35)*focus*(.05+.86*smoothstep(.43,.74,p.x)+.25*exp(-length(p-vec2(-.23,.61))*12.));
+        col*=smoothstep(-.035,.026,d)*.9+.1;
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`,
+        }),
+      )
+    : null;
+  if (floor) {
+    floor.rotation.order = 'YXZ';
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.003;
+  }
   let active = true,
     live = false,
     clock = 0,
@@ -82,6 +116,10 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
     if (key) {
       key.update(clock, 0, 0);
       key.group.rotation.y = turn + clock * 0.44;
+      if (floor) {
+        floor.rotation.y = key.group.rotation.y;
+        floor.material.uniforms.span.value = key.variant.sizeU;
+      }
     }
     r.render(scene, macro ? camera : flat);
     canvas.dataset.calls = String(r.info.render.calls);
@@ -225,6 +263,7 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       macro: true,
     });
     const current = key;
+    if (floor) scene.add(floor);
     scene.add(key.group);
     size();
     void key.ready.then((ok) => {
@@ -265,6 +304,8 @@ export function view(canvas: HTMLCanvasElement, macro: boolean) {
       textures.forEach((t) => t.dispose());
       if (scene.background instanceof T.Texture) scene.background.dispose();
       map?.dispose();
+      floor?.geometry.dispose();
+      floor?.material.dispose();
       pm?.dispose();
       env?.dispose();
       r.dispose();
